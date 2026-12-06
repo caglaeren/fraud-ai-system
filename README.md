@@ -32,10 +32,11 @@ Powered by a high-performance **FastAPI** backend.
 - **Real-time Inference:** Model predictions served via optimized endpoints.
 - **Auto-Documentation:** Interactive API docs (Swagger) included.
 
-### ⚡ High-Performance Caching
-Optimized with **Redis** for ultra-low latency and scalable data management.
-- **Latency Optimization:** Achieved ~50ms end-to-end response times by caching frequent model inferences.
-- **Efficient Data Handling:** Reduced system overhead by offloading real-time transaction metadata to memory.
+### ⚡ Redis State Layer
+**Redis** is used as a fast shared state layer between the API and the dashboard.
+- **Live Transaction Stream:** Every prediction is pushed to a capped Redis list (last 100 records) that the Streamlit dashboard reads.
+- **Aggregate Counters:** Total processed, total fraud and total amount are kept as Redis counters, so dashboard stats survive restarts.
+- **Latency:** A single prediction takes ~50 ms server-side (mostly single-row Keras inference); Redis is not used as an inference cache.
 - **Scalable Architecture:** Designed to handle high-concurrency traffic during peak financial activity.
 
 ---
@@ -304,7 +305,7 @@ streamlit run dashboard.py
 |----------|--------|-------------|
 | `/health` | GET | System health check |
 | `/predict` | POST | Single transaction risk prediction |
-| `/predict/batch` | POST | Batch prediction (max 100) |
+| `/predict/batch` | POST | Batch prediction (max 500) |
 | `/model/info` | GET | Model architecture & metadata |
 
 **Sample Prediction Request:**

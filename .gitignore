@@ -1,6 +1,7 @@
 # Virtual environment
 venv/
 .env/
+.venv/
 
 # Python cache
 __pycache__/
@@ -20,3 +21,4 @@ __pycache__/
 data/creditcard.csv
 
 .kilo/
+.pytest_cache/

@@ -23,10 +23,9 @@ import random
 
 # Redis Bağlantısı
 r = redis.Redis(host='127.0.0.1', port=6379, db=0, decode_responses=True)
-print("--- REDIS TESTI YAPILIYOR ---")
-r.set("deneme", "calisiyor")
-print(f"REDIS'TEN GELEN CEVAP: {r.get('deneme')}")
 
+# Config dosyasi yolu (testlerde gecici dosyayla degistirilebilsin diye sabit)
+CONFIG_PATH = "config.yaml"
 
 # Logging — format düzeltmesi
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
@@ -228,9 +227,10 @@ def load_model():
     global model, threshold
     try:
         import tensorflow as tf
-        with open("config.yaml", 'r') as f:
+        with open(CONFIG_PATH, 'r') as f:
             config = yaml.safe_load(f)
-            threshold = config.get('evaluation', {}).get('threshold', 0.5)
+            eval_cfg = config.get('evaluation', {})
+            threshold = eval_cfg.get('threshold', eval_cfg.get('default_threshold', 0.5))
         model_dir = "models/"
         if os.path.exists(model_dir):
             files = [f for f in os.listdir(model_dir) if f.endswith('.keras')]
@@ -572,10 +572,10 @@ async def update_threshold(new_threshold: float = Query(..., ge=0.01, le=0.99)):
     global threshold
     threshold = new_threshold
     try:
-        with open("config.yaml", 'r') as f:
+        with open(CONFIG_PATH, 'r') as f:
             cfg = yaml.safe_load(f)
         cfg.setdefault('evaluation', {})['threshold'] = threshold
-        with open("config.yaml", 'w') as f:
+        with open(CONFIG_PATH, 'w') as f:
             yaml.dump(cfg, f)
     except Exception:
         pass

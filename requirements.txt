@@ -1,5 +1,5 @@
-tensorflow-macos
-tensorflow-metal
+tensorflow
+redis
 numpy
 pandas
 scikit-learn
