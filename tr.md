@@ -1,6 +1,7 @@
-# 💳 AI Fraud Detection System — Versiyon 2.0
+# 💳 AI Fraud Detection System
 
-![Python](https://img.shields.io/badge/Python-3.11-blue)
+![CI](https://github.com/caglaeren/fraud-ai-system/actions/workflows/ci.yml/badge.svg)
+![Python](https://img.shields.io/badge/Python-3.13-blue)
 ![TensorFlow](https://img.shields.io/badge/TensorFlow-DeepLearning-orange)
 ![FastAPI](https://img.shields.io/badge/FastAPI-Modern%20API-009688)
 ![Streamlit](https://img.shields.io/badge/Streamlit-Dashboard-FF4B4B)
@@ -9,7 +10,7 @@
 
 Lütfen tercih ettiğiniz dili seçin:
 
-✅ Türkçe: **README.md**  
+✅ Türkçe: **tr.md**  
 🇬🇧 İngilizce: [README.md](README.md)
 
 ---
@@ -29,10 +30,11 @@ Yüksek performanslı **FastAPI** backend ile güçlendirilmiştir.
 - **Gerçek Zamanlı Tahmin:** Optimize edilmiş uç noktalar üzerinden model tahminleri.
 - **Otomatik Dokümantasyon:** İnteraktif Swagger arayüzü dahildir.
 
-### ⚡ Yüksek Performanslı Önbellekleme
-Ultra düşük gecikme süresi ve verimli veri yönetimi için **Redis** entegrasyonu.
-- **Hızlı Veri Erişimi:** Sık sorgulanan verileri önbelleğe alarak veritabanı yükünü minimize eder.
-- **Düşük Gecikmeli Tahmin:** Karar mekanizmasını ~50ms yanıt sürelerine ulaşacak şekilde optimize eder.
+### ⚡ Redis ile Paylaşılan Durum Katmanı
+**Redis**, API ile dashboard arasında hızlı bir ortak durum katmanı olarak kullanılır.
+- **Canlı İşlem Akışı:** Her tahmin, Redis'te sınırlı uzunlukta (son 100 kayıt) bir listeye yazılır ve Streamlit dashboard bunu okur.
+- **Toplam Sayaçlar:** İşlenen işlem sayısı, fraud sayısı ve toplam tutar Redis sayaçlarında tutulur, böylece dashboard yeniden başlasa da istatistikler kaybolmaz.
+- **Gecikme:** Tek bir tahmin sunucuda ~50 ms sürer (çoğunlukla tek satırlık Keras çıkarımı). Redis, model çıktıları için önbellek olarak kullanılmaz.
 
 ---
 
@@ -143,57 +145,65 @@ Varsayılan (0.5) yerine en iyi dengeyi bulmak için farklı eşikler test edilm
 
 ## 📁 Proje Yapısı
 
-```bash
+```
 fraud-ai-system/
 │
-├── api/                # FastAPI backend servisleri
-│   └── main.py         # API giriş noktası ve uç noktalar
+├── .github/workflows/
+│   └── ci.yml               # GitHub Actions: her push'ta testleri çalıştırır
 │
-├── dashboard/          # Streamlit arayüz bileşenleri
-│   └── styles.py       # Özel CSS ve yerleşim ayarları
+├── src/                     # Ana makine öğrenimi pipeline'ı
+│   ├── data_loader.py       # Veri yükleme
+│   ├── preprocessing.py     # Bölme, ölçeklendirme, SMOTE / over / under-sampling
+│   ├── visualization.py     # Görselleştirme fonksiyonları
+│   ├── model.py             # Yapay Sinir Ağı (ANN) mimarisi
+│   ├── trainer.py           # Eğitim mantığı
+│   └── evaluator.py         # Performans analizi ve eşik ayarı
 │
-├── data/               # Veri setleri klasörü
-│   └── creditcard.csv  # Ham veri (Git tarafından yoksayılır)
+├── utils/
+│   └── metrics.py           # Precision / recall / F1 / ROC-AUC yardımcıları
 │
-├── src/                # Ana makine öğrenimi pipeline'ı
-│   ├── data_loader.py  # Veri yükleme
-│   ├── preprocessing.py# Temizleme ve ölçeklendirme
-│   ├── visualization.py# Görselleştirme fonksiyonları
-│   ├── model.py        # Yapay Sinir Ağı (ANN) mimarisi
-│   ├── trainer.py      # Eğitim mantığı
-│   └── evaluator.py    # Performans analizi
+├── tests/                   # pytest testleri (sahte model + sahte Redis, sunucu gerekmez)
+│   ├── conftest.py          # Ortak fixture'lar
+│   ├── test_api.py          # Endpoint'ler, doğrulama, kurallar, Redis, WebSocket
+│   ├── test_helpers.py      # Risk seviyesi / durum mantığı
+│   ├── test_preprocessing.py
+│   └── test_metrics.py
 │
-├── models/             # Kaydedilmiş model dosyaları
-│   └── fraud_model.h5  # Eğitilmiş model ağırlıkları
+├── models/                  # Kaydedilmiş model dosyaları
+│   ├── fraud_model_<zaman>.keras      # En son model, API bunu yükler
+│   ├── model_metadata_<zaman>.json    # Eşik, test metrikleri, kullanılan config
+│   └── archive/             # Eski eğitim çalıştırmaları
 │
-├── utils/              # Yardımcı fonksiyonlar
-│   └── metrics.py      # Özel skorlama mantığı
+├── data/                    # creditcard.csv buraya konur (Git tarafından yoksayılır)
+├── assets/                  # Görsel dökümantasyon
+│   ├── eda/                 # Analiz grafikleri
+│   ├── model/               # Hata matrisi, ROC eğrileri
+│   └── dashboard/           # Arayüz ekran görüntüleri
 │
-├── assets/             # Görsel dökümantasyon
-│   ├── eda/            # Analiz grafikleri
-│   ├── model/          # Hata matrisi, ROC eğrileri
-│   └── dashboard/      # Arayüz ekran görüntüleri
-│
-├── main.py             # Tüm süreci başlatan dosya
-├── dashboard.py        # Dashboard uygulamasını çalıştıran dosya
-├── requirements.txt    # Gerekli bağımlılıklar
-└── tr.md               # Türkçe dökümantasyon
+├── api.py                   # FastAPI backend (tahmin, toplu tahmin, WebSocket uyarıları, Redis)
+├── dashboard.py             # Streamlit dashboard
+├── main.py                  # Tüm süreç: EDA, eğitim, değerlendirme, kaydetme
+├── config.yaml              # Hiperparametreler ve ayarlar
+├── pytest.ini
+├── requirements.txt         # Çalışma bağımlılıkları
+├── requirements-dev.txt     # + pytest, httpx
+├── README.md                # İngilizce dökümantasyon
+└── tr.md                    # Türkçe dökümantasyon
 ```
-
 
 
 ## ⚙️ Kurulum
 
 ### 1. Repo'yu Klonla
 ```bash
-git clone [https://github.com/caglaeren/fraud-ai-system.git](https://github.com/caglaeren/fraud-ai-system.git)
+git clone https://github.com/caglaeren/fraud-ai-system.git
 cd fraud-ai-system
 ```
 
-### 2. Sanal Ortam Oluşturma (Önerilir):
+### 2. Sanal Ortam Oluşturma (Önerilir)
 ```bash
-python -m venv venv
-source venv/bin/activate  # Windows için: venv\Scripts\activate
+python -m venv .venv
+source .venv/bin/activate  # Windows için: .venv\Scripts\activate
 ```
 
 ### 3. Bağımlılıkları Kur
@@ -201,13 +211,19 @@ source venv/bin/activate  # Windows için: venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-### ▶️  4. Sistemi çalıştırın
+### 4. Redis (canlı dashboard akışı ve sayaçlar için)
+```bash
+brew install redis && brew services start redis   # macOS
+```
+Redis kapalıysa API tahmin yapmaya devam eder, sadece canlı akışı ve sayaçları yazmaz.
+
+### ▶️ 5. Sistemi çalıştırın
 
 ### 🔬 Tam Pipeline (Eğitim + Değerlendirme)
 ```bash
 python main.py
 ```
-
+`data/creditcard.csv` dosyası gerekir (*Veriye Erişim* bölümüne bakın). Eğitilmiş bir model `models/` içinde hazır gelir.
 
 ### 🎨 Streamlit Dashboard
 ```bash
@@ -225,7 +241,7 @@ uvicorn api:app --reload --host 0.0.0.0 --port 8000
 |----------|--------|----------|
 | `/health` | GET | Sistem sağlık kontrolü |
 | `/predict` | POST | Tek işlem tahmini |
-| `/predict/batch` | POST | Toplu tahmin (max 100) |
+| `/predict/batch` | POST | Toplu tahmin (max 500) |
 | `/model/info` | GET | Model bilgileri |
 | `/model/threshold` | POST | Threshold güncelleme |
 
@@ -332,7 +348,7 @@ Sistem, veri girişinden gerçek zamanlı karar mekanizmasına kadar otomatik bi
 2. **Akıllı Ön İşleme:** Özellik ölçeklendirme işlemlerini gerçekleştirir ve gelişmiş örnekleme (SMOTE) kullanarak sınıf dengesizliğini giderir.
 3. **Model Eğitimi:** Yüksek genelleme yeteneği için Dropout ve Batch Normalization içeren Derin Yapay Sinir Ağı (ANN) modelini eğitir.
 4. **Gerçek Zamanlı Karar Mekanizması:** API üzerinden gelen işlemler, `risk_score` değerine göre üç farklı uygulama seviyesine ayrılır:
-5. **Canlı İzleme ve Optimizasyon:** **FastAPI** backend sistemi, yüksek hızlı önbellekleme için **Redis** kullanarak ultra düşük gecikme süresiyle (~50ms) tahmin üretir.
+5. **Canlı İzleme:** **FastAPI** backend'i tahmin üretir (~50 ms) ve her sonucu **Redis**'e yazar (canlı akış ve sayaçlar). **Streamlit** dashboard bu verileri okuyarak anlık izleme sunar.
 
 | Risk Seviyesi | API Durumu | Alınan Aksiyon |
 | :--- | :--- | :--- |
@@ -351,6 +367,32 @@ Sistem, veri girişinden gerçek zamanlı karar mekanizmasına kadar otomatik bi
 
 ---
 
+## 🧪 Testler ve CI
+
+Her push'ta GitHub Actions üzerinde otomatik `pytest` testleri çalışır.
+
+- **API testleri:** sağlık kontrolü, tahmin çıktısı, risk seviyeleri ve durumlar, kural motoru, girdi doğrulama, toplu tahmin limiti, eşik güncelleme, WebSocket ping/pong.
+- **Pipeline testleri:** stratified bölme, scaler'ın yalnızca eğitim verisine fit edilmesi, SMOTE / over / under-sampling.
+- **Metrik testleri:** precision, recall, F1 ve ROC-AUC değerleri elle hesaplananlarla karşılaştırılır.
+- **Mock'lar:** Testler sahte bir model ve sahte bir Redis istemcisi kullanır, bu yüzden Redis sunucusu ya da yeniden eğitim gerekmez.
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
+---
+
+## ⚠️ Bilinen Sınırlamalar ve Sonraki Adımlar
+
+- Test seti, early stopping için validation verisi olarak ve eşik seçiminde de kullanılıyor; bu yüzden raporlanan metrikler biraz iyimser. Sonraki adım: ayrı bir validation seti ve (veri zaman sıralı olduğu için) zaman bazlı bölme.
+- API'nin döndürdüğü `risk_score`, model çıktısına kural tabanlı artışların (yüksek tutar, olağandışı saat, emülatör cihaz) eklenmesiyle oluşur; yani saf bir model olasılığı değil, hibrit bir skordur.
+- Model yüklenemez ya da tahmin yapamazsa API simüle edilmiş bir skora düşer. Gerçek bir sistemde bunun yerine 503 dönmelidir.
+- `Time` ve `Amount` için ölçekleme sabitleri `api.py` içinde elle yazılı; bunun yerine eğitimdeki scaler kaydedilip yüklenmelidir.
+- Redis canlı akış ve sayaçları tutar, model çıktıları için önbellek değildir.
+
+---
+
 ## 📋 Geliştirici Notları
 
 ### Hızlı Mod Geliştirme
@@ -360,23 +402,26 @@ Sistem, veri girişinden gerçek zamanlı karar mekanizmasına kadar otomatik bi
 - Checkpoint → En iyi model otomatik kaydedilir
 
 ### Gelecek İyileştirmeleri
-- [ ] Model avantajı (XGBoost, LightGBM karşılaştırması)
-- [ ] Real-time streaming prediction (Kafka)
-- [ ] Model monitoring drift tespiti
+- [x] Otomatik testler (pytest) ve CI (GitHub Actions)
+- [ ] Ayrı validation seti ve zaman bazlı doğrulama
+- [ ] Model karşılaştırması (XGBoost, LightGBM)
+- [ ] Model izleme ve drift tespiti
+- [ ] Docker
+- [ ] Gerçek zamanlı streaming (Kafka)
 - [ ] A/B testing framework
-- [ ] Docker containerization
-- [ ] CI/CD pipeline
 
 ---
 
-## 👤 Author & License
+## 👥 Geliştiriciler ve Lisans
 
-**Versiyon 2.0 Geliştiricisi:**  
-Zendi (Based on original by Tuğba Çağla EREN)
+| İsim | Rol | Profil |
+| :--- | :--- | :--- |
+| **Tuğba Çağla EREN** | Yazar | [@caglaeren](https://github.com/caglaeren) |
+| **Zendi** | Katkıda bulunan — Streamlit dashboard ve FastAPI katmanında destek | [@zenndi](https://github.com/zenndi) |
 
-**Orijinal Proje:** [@caglaeren/fraud-ai-system](https://github.com/caglaeren/fraud-ai-system)
+**LinkedIn:** [cagla-eren](https://www.linkedin.com/in/cagla-eren/)
 
-**License:** MIT
+**Lisans:** MIT ([LICENSE](LICENSE))
 
 ---
 

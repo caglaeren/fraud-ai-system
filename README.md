@@ -1,6 +1,7 @@
-# 💳 AI Fraud Detection System - Version 2.0
+# 💳 AI Fraud Detection System
 
-![Python](https://img.shields.io/badge/Python-3.11-blue)
+![CI](https://github.com/caglaeren/fraud-ai-system/actions/workflows/ci.yml/badge.svg)
+![Python](https://img.shields.io/badge/Python-3.13-blue)
 ![TensorFlow](https://img.shields.io/badge/TensorFlow-DeepLearning-orange)
 ![FastAPI](https://img.shields.io/badge/FastAPI-Modern%20API-009688)
 ![Streamlit](https://img.shields.io/badge/Streamlit-Dashboard-FF4B4B)
@@ -223,54 +224,62 @@ Final model performance:
 ```
 fraud-ai-system/
 │
-├── api/                # FastAPI backend services
-│   └── main.py         # API entry point & endpoints
+├── .github/workflows/
+│   └── ci.yml               # GitHub Actions: runs the test suite on every push
 │
-├── dashboard/          # Streamlit UI components
-│   └── styles.py       # Custom CSS & layout configurations
+├── src/                     # Core ML pipeline
+│   ├── data_loader.py       # Data ingestion
+│   ├── preprocessing.py     # Splitting, scaling, SMOTE / over / under-sampling
+│   ├── visualization.py     # Plotting functions
+│   ├── model.py             # ANN architecture
+│   ├── trainer.py           # Training logic
+│   └── evaluator.py         # Performance analysis & threshold tuning
 │
-├── data/               # Project datasets
-│   └── creditcard.csv  # Raw data (Ignored by Git)
+├── utils/
+│   └── metrics.py           # Precision / recall / F1 / ROC-AUC helpers
 │
-├── src/                # Core ML pipeline
-│   ├── data_loader.py  # Data ingestion
-│   ├── preprocessing.py# Cleaning & scaling
-│   ├── visualization.py# Plotting functions
-│   ├── model.py        # ANN architecture
-│   ├── trainer.py      # Training logic
-│   └── evaluator.py    # Performance analysis
+├── tests/                   # pytest suite (fake model + fake Redis, no server needed)
+│   ├── conftest.py          # Shared fixtures
+│   ├── test_api.py          # Endpoints, validation, rules, Redis, WebSocket
+│   ├── test_helpers.py      # Risk level / status logic
+│   ├── test_preprocessing.py
+│   └── test_metrics.py
 │
-├── models/             # Saved model artifacts
-│   └── fraud_model.h5  # Trained Neural Network weights
+├── models/                  # Saved model artifacts
+│   ├── fraud_model_<timestamp>.keras      # Latest model, loaded by the API
+│   ├── model_metadata_<timestamp>.json    # Threshold, test metrics, config used
+│   └── archive/             # Older training runs
 │
-├── utils/              # Helper functions
-│   └── metrics.py      # Custom scoring logic
+├── data/                    # Put creditcard.csv here (ignored by Git)
+├── assets/                  # Visual documentation
+│   ├── eda/                 # Exploratory plots
+│   ├── model/               # Confusion matrix, ROC curves
+│   └── dashboard/           # UI screenshots
 │
-├── assets/             # Visual documentation
-│   ├── eda/            # Exploratory plots
-│   ├── model/          # Confusion matrix, ROC curves
-│   └── dashboard/      # UI screenshots
-│
-├── main.py             # Full pipeline orchestrator
-├── dashboard.py        # Streamlit dashboard runner
-├── requirements.txt    # Project dependencies
-└── README.md           # Project documentation
+├── api.py                   # FastAPI backend (predict, batch, WebSocket alerts, Redis)
+├── dashboard.py             # Streamlit dashboard
+├── main.py                  # Full pipeline: EDA, training, evaluation, saving
+├── config.yaml              # Hyperparameters and settings
+├── pytest.ini
+├── requirements.txt         # Runtime dependencies
+├── requirements-dev.txt     # + pytest, httpx
+├── README.md                # English documentation
+└── tr.md                    # Turkish documentation
 ```
 
 
 ## ⚙️ Installation
-Clone the repository:
 
 1. **Clone the repository:**
 ```bash
-   git clone [https://github.com/caglaeren/fraud-ai-system.git](https://github.com/caglaeren/fraud-ai-system.git)
-   cd fraud-ai-system
+git clone https://github.com/caglaeren/fraud-ai-system.git
+cd fraud-ai-system
 ```
 
-2. **Create and activate a virtual environment (Optional but Recommended):**
+2. **Create and activate a virtual environment (recommended):**
 ```bash
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
+python -m venv .venv
+source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 ```
 
 3. **Install dependencies:**
@@ -278,23 +287,27 @@ source venv/bin/activate  # On Windows: venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
+4. **Redis (needed for the live dashboard feed and counters):**
+```bash
+brew install redis && brew services start redis   # macOS
+```
+The API still answers predictions if Redis is down; it only skips the stream and counters.
+
 ## ▶️ Run the Project
 
-1. **Run the full pipeline:**
-
+1. **Run the full pipeline (train + evaluate + save model):**
 ```bash
 python main.py
 ```
+This needs `data/creditcard.csv` (see *Dataset Access* above). A trained model is already included in `models/`.
 
-2. **Start the Backend API (FastAPI)**
-To serve the model for real-time predictions:
+2. **Start the Backend API (FastAPI):**
 ```bash
-uvicorn api.main:app --reload
+uvicorn api:app --reload
 ```
+API documentation: http://127.0.0.1:8000/docs
 
-Once started, you can access the API documentation at: http://127.0.0.1:8000/docs
-
-3. **Launch the AI Dashboard (Streamlit)**
+3. **Launch the AI Dashboard (Streamlit):**
 ```bash
 streamlit run dashboard.py
 ```
@@ -393,7 +406,7 @@ When you run the complete system:
 2. **Smart Preprocessing:** Handles feature scaling and addresses imbalance using SMOTE.
 3. **Neural Network Training:** Orchestrates a Deep ANN with Dropout and Batch Normalization.
 4. **Real-time Decision Engine:** Categorizes transactions based on the `risk_score`:
-5. **Deployment & Optimization:** The **FastAPI** backend serves inferences using **Redis** for high-speed caching, achieving ultra-low latency (~50ms). Meanwhile, the **Streamlit Dashboard** visualizes live traffic with proactive security alerts.
+5. **Deployment & Monitoring:** The **FastAPI** backend serves predictions (~50 ms each) and writes every result to **Redis** (a capped live stream plus counters). The **Streamlit Dashboard** reads them to visualize live traffic with security alerts.
 
 | Risk Level | API Status | Action Taken |
 | :--- | :--- | :--- |
@@ -410,14 +423,38 @@ When you run the complete system:
 - Threshold optimization significantly improves performance
 
 
-## 👥 Authors & Contributors
+## 🧪 Testing & CI
 
-This project is developed and maintained by:
+An automated `pytest` suite runs on every push through GitHub Actions.
+
+- **API tests:** health check, prediction output, risk levels and statuses, rules engine, input validation, batch limit, threshold updates, WebSocket ping/pong.
+- **Pipeline tests:** stratified split, scaler fitted on training data only, SMOTE / over / under-sampling.
+- **Metric tests:** precision, recall, F1 and ROC-AUC checked against hand-computed values.
+- **Mocks:** tests use a fake model and a fake Redis client, so no Redis server or training run is required.
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
+## ⚠️ Known Limitations & Next Steps
+
+- The test split is also used as validation data for early stopping and for choosing the threshold, so the reported metrics are slightly optimistic. Next step: a separate validation split, and a time-based split since the data is time-ordered.
+- The `risk_score` returned by the API is the model output plus rule-based boosts (high amounts, unusual hours, emulator devices), so it is a hybrid score rather than a pure model probability.
+- If the model cannot load or predict, the API falls back to a simulated score. A production system should return a 503 instead.
+- The scaling constants for `Time` and `Amount` are hard-coded in `api.py`; the fitted scaler should be saved and loaded instead.
+- Redis stores the live stream and counters; it is not an inference cache.
+- Planned: gradient boosting comparison (XGBoost, LightGBM), drift monitoring, Docker.
+
+
+## 👥 Authors & Contributors
 
 | Name | Role | Profile |
 | :--- | :--- | :--- |
-| **Tuğba Çağla EREN** | Project Lead & AI Engineer | [@caglaeren](https://github.com/caglaeren) |
-| **Zendi** | Contributor | [@zenndi](https://github.com/zenndi) |
+| **Tuğba Çağla EREN** | Author | [@caglaeren](https://github.com/caglaeren) |
+| **Zendi** | Contributor — support on the Streamlit dashboard and FastAPI layer | [@zenndi](https://github.com/zenndi) |
+
+**License:** MIT (see [LICENSE](LICENSE))
 
 ---
 
